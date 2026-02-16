@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🎂 Birthday Card Writer</title>
+  <style>
+    body{
+      font-family:Arial,Helvetica,sans-serif;
+      background:linear-gradient(-45deg,#ff0080,#ff8c00,#40e0d0,#8a2be2);
+      background-size:400% 400%;
+      animation:gradientMove 10s ease infinite;
+      margin:0;
+      padding:20px;
+    }
+
+    @keyframes gradientMove{
+      0%{background-position:0% 50%}
+      50%{background-position:100% 50%}
+      100%{background-position:0% 50%}
+    }
+
+    .container{
+      max-width:900px;
+      margin:auto;
+      background:linear-gradient(135deg,#ffffff,#fff5f9);
+      padding:25px;
+      border-radius:25px;
+      box-shadow:0 15px 40px rgba(0,0,0,.2);
+      border:4px solid #ffffff;
+    }
+
+    h1{
+      text-align:center;
+      background:linear-gradient(90deg,#ff0080,#ff8c00,#40e0d0,#8a2be2);
+      -webkit-background-clip:text;
+      -webkit-text-fill-color:transparent;
+      font-size:32px;
+      margin:0 0 12px;
+    }
+
+    .hint{
+      text-align:center;
+      margin:0 0 16px;
+      font-weight:600;
+      opacity:.85;
+    }
+
+    input{
+      width:100%;
+      padding:12px;
+      margin:10px 0;
+      border-radius:12px;
+      border:2px solid #ff8c00;
+      background:#fffdf6;
+      font-weight:bold;
+      transition:0.3s;
+    }
+
+    input:focus{
+      border-color:#8a2be2;
+      box-shadow:0 0 10px rgba(138,43,226,.4);
+      background:#ffffff;
+      outline:none;
+    }
+
+    .button-row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:10px;
+    }
+
+    button{
+      padding:12px 18px;
+      border:none;
+      border-radius:15px;
+      background:linear-gradient(90deg,#ff0080,#ff8c00,#40e0d0,#8a2be2);
+      color:white;
+      font-weight:bold;
+      cursor:pointer;
+      font-size:16px;
+      transition:transform .2s ease, opacity .2s ease;
+    }
+
+    button:hover{ transform:scale(1.05); }
+
+    button:disabled{
+      opacity:.4;
+      cursor:not-allowed;
+      transform:none;
+    }
+
+    .level-indicator,
+    .mode-indicator{
+      font-weight:bold;
+      margin-top:8px;
+    }
+
+    .mode-indicator{ color:#8a2be2; }
+
+    .card{
+      margin-top:25px;
+      padding:20px;
+      border-radius:20px;
+      background:linear-gradient(135deg,#fff,#f0f9ff,#fff0f6);
+      border:3px dashed #ff0080;
+      white-space:pre-wrap;
+      font-size:18px;
+      font-weight:500;
+      color:#333;
+      min-height:120px;
+      transition: transform 150ms ease;
+      position: relative;
+    }
+
+    .emoji-pop{
+      position:absolute;
+      top:10px;
+      right:14px;
+      font-size:44px;
+      opacity:0;
+      transform: scale(0.6);
+      transition: opacity 120ms ease, transform 120ms ease;
+      user-select:none;
+      pointer-events:none;
+    }
+
+    .emoji-pop.show{
+      opacity:1;
+      transform: scale(1);
+    }
+
+    .emoji-btn{
+      margin-top:10px;
+      background:#0f172a;
+      color:#fbbf24;
+      display:none;
+    }
+
+    .crowd-btn{
+      margin-top:15px;
+      background:#111827;
+      color:#00ffcc;
+    }
+
+    .tiny{
+      font-size:12px;
+      opacity:.7;
+      margin-top:10px;
+      text-align:center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎉 Birthday Card Writer 🎂</h1>
+    <p class="hint">Adjust humor, activate Sarcastic Mode… or WIN the Roast Battle 🔥</p>
+
+    <input id="name" placeholder="Name" />
+    <input id="age" type="number" placeholder="Age" />
+    <input id="relationship" placeholder="Relationship" />
+    <input id="hobby" placeholder="Hobby" />
+
+    <div class="button-row">
+      <button id="lessFunnyBtn" type="button">Less Funny 🙂</button>
+      <button id="moreFunnyBtn" type="button">More Funny 🤪</button>
+      <button id="sarcasticBtn" type="button">Sarcastic Mode 😏</button>
+      <button id="roastBtn" type="button">🔥 Win Roast Battle</button>
+      <button id="generateBtn" type="button">Generate Card ✨</button>
+    </div>
+
+    <div class="level-indicator">Humor Level: <span id="funnyLevelLabel">Medium</span></div>
+    <div class="mode-indicator">Mode: <span id="modeLabel">Normal</span></div>
+
+    <div class="card" id="output">Your card will appear here 🙂<span id="emojiPop" class="emoji-pop" aria-hidden="true"></span></div>
+
+    <button id="crowdBtn" class="crowd-btn" type="button" disabled>🔊 Crowd Reaction</button>
+
+    <button id="emojiBtn" class="emoji-btn" type="button">Emoji Time ✨</button>
+
+    <div class="tiny">(Dev note: tests run in console. Open DevTools to see ✅/❌)</div>
+  </div>
+
+  <script>
+    let funnyLevel = 2;
+    let sarcasticMode = false;
+    let roastMode = false;
+    let lastGeneratedMode = 'Normal';
+    let emojiHideTimer = null;
+
+    function $(id){ return document.getElementById(id); }
+
+    function ensureEmojiPop(){
+      const outputEl = $('output');
+      if(!outputEl) return null;
+
+      let emojiPopEl = $('emojiPop');
+      if(!emojiPopEl){
+        emojiPopEl = document.createElement('span');
+        emojiPopEl.id = 'emojiPop';
+        emojiPopEl.className = 'emoji-pop';
+        emojiPopEl.setAttribute('aria-hidden', 'true');
+        outputEl.appendChild(emojiPopEl);
+      }
+      return emojiPopEl;
+    }
+
+    function setCardText(text){
+      const outputEl = $('output');
+      ensureEmojiPop();
+
+      if(!outputEl.firstChild || outputEl.firstChild.nodeType !== Node.TEXT_NODE){
+        outputEl.insertBefore(document.createTextNode(''), outputEl.firstChild || null);
+      }
+      outputEl.firstChild.nodeValue = text;
+    }
+
+    function updateFunnyLabel(){
+      $('funnyLevelLabel').textContent = funnyLevel === 1 ? 'Low' : funnyLevel === 2 ? 'Medium' : 'High';
+    }
+
+    function updateModeLabel(){
+      let mode = 'Normal';
+      if(roastMode) mode = 'Roast Battle 🔥';
+      else if(sarcasticMode) mode = 'Sarcastic 😏';
+      $('modeLabel').textContent = mode;
+
+      // Crowd Reaction ONLY available in Roast mode
+      $('crowdBtn').disabled = !roastMode;
+    }
+
+    function pick(arr){
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function clearEmojiPop(){
+      const emojiPopEl = ensureEmojiPop();
+      if(!emojiPopEl) return;
+      emojiPopEl.textContent = '';
+      emojiPopEl.classList.remove('show');
+      if(emojiHideTimer) clearTimeout(emojiHideTimer);
+    }
+
+    function generate(){
+      const name = $('name').value || 'Friend';
+      const age = $('age').value;
+      const relationship = $('relationship').value || 'friend';
+      const hobby = $('hobby').value;
+
+      if(roastMode) lastGeneratedMode = 'Roast';
+      else if(sarcasticMode) lastGeneratedMode = 'Sarcastic';
+      else lastGeneratedMode = 'Normal';
+
+      let lines = [];
+
+      if(roastMode){
+        lines = [
+          `${name}, I came prepared today. 🎤🔥`,
+          `${age ? age + ' years old' : 'Another year older'} and still acting brand new. Bold strategy. 😌`,
+          `As a ${relationship}, I’ve seen things. Many things. 📚`,
+          hobby
+            ? `You love ${hobby}? That explains the confidence. Slightly misplaced, but strong. 😎`
+            : `Your hobbies remain mysterious… and mildly concerning. 🤨`,
+          `You don’t look a day over “needs supervision.” 👀`,
+          `But honestly? You’re iconic. I roast because I care. 💅`,
+          `Now take your crown and your cake. You win. 🎂👑`
+        ];
+      } else if(sarcasticMode){
+        lines = [
+          `Oh wow, ${name}, another birthday. Groundbreaking. 🎉`,
+          `Congrats ${name}, you’ve successfully aged again. Truly inspiring. 👏`,
+          `${age ? age + ' years' : 'Another year'} and still fabulous-ish. ✨`,
+          `As a ${relationship}, I guess I’m legally required to say something nice. So… nice. 😌`,
+          hobby
+            ? `Hope you get to do some ${hobby}. Try not to dominate too hard. 😏`
+            : `Hope your hobbies remain mildly impressive. 😏`,
+          `Anyway, eat cake. That’s the main point. 🍰`
+        ];
+      } else {
+        const openers = funnyLevel === 1
+          ? [`Happy Birthday ${name}! 🎉`]
+          : funnyLevel === 2
+            ? [`Happy Birthday ${name}! 🎉`, `${name}!!! 🚨 Birthday alert 🚨`]
+            : [`It’s ${name}’s birthday! Everyone act normal! 😄`, `${name}, congratulations on surviving another year! 🏆`];
+
+        lines.push(pick(openers));
+        if(age) lines.push(`Level ${age} unlocked! 🔓🎂`);
+        if(hobby) lines.push(`Hope you get lots of ${hobby}! 🎯`);
+        if(funnyLevel >= 2) lines.push(`To my awesome ${relationship}! 😎`);
+        if(funnyLevel === 3){
+          lines.push(`You’re not older — you’re "limited edition." ✨`);
+          lines.push(`Birthday calories do NOT count. Science. 🧪`);
+        }
+        lines.push(`Eat cake. Repeat. 🍰`);
+      }
+
+      const message = lines.join('\n');
+      setCardText(message);
+
+      clearEmojiPop();
+      $('emojiBtn').style.display = 'inline-block';
+
+      return message;
+    }
+
+    function showEmojiForFiveSeconds(){
+      const emojiPopEl = ensureEmojiPop();
+      if(!emojiPopEl) return;
+
+      let emoji = '🎉';
+      if(lastGeneratedMode === 'Sarcastic') emoji = '😏';
+      if(lastGeneratedMode === 'Roast') emoji = '🤯';
+
+      emojiPopEl.textContent = emoji;
+      emojiPopEl.classList.add('show');
+
+      if(emojiHideTimer) clearTimeout(emojiHideTimer);
+      emojiHideTimer = setTimeout(() => {
+        emojiPopEl.classList.remove('show');
+        emojiPopEl.textContent = '';
+      }, 5000);
+    }
+
+    function appendCrowdReaction(){
+      if(!roastMode) return; // Safety guard
+
+      const reactions = [
+        "6-7 🔥🔥🔥",
+        "SHEEEEEEESH 😱",
+        "CALL THE AMBULANCE 🚑 (but not for me)",
+        "THAT'S A VIOLATION 🚨",
+        "STOP STOP HE'S ALREADY DEAD 💀"
+      ];
+
+      const currentText = $('output').firstChild && $('output').firstChild.nodeType === Node.TEXT_NODE
+        ? $('output').firstChild.nodeValue
+        : $('output').textContent;
+
+      setCardText(String(currentText || '') + '\n\n' + pick(reactions));
+
+      const outputEl = $('output');
+      outputEl.style.transform = 'scale(1.05)';
+      setTimeout(() => { outputEl.style.transform = 'scale(1)'; }, 200);
+    }
+
+    (function init(){
+      ensureEmojiPop();
+
+      $('generateBtn').addEventListener('click', generate);
+      $('emojiBtn').addEventListener('click', showEmojiForFiveSeconds);
+      $('crowdBtn').addEventListener('click', appendCrowdReaction);
+
+      $('lessFunnyBtn').addEventListener('click', function(){
+        if(funnyLevel > 1) funnyLevel--;
+        roastMode = false;
+        updateFunnyLabel();
+        updateModeLabel();
+      });
+
+      $('moreFunnyBtn').addEventListener('click', function(){
+        if(funnyLevel < 3) funnyLevel++;
+        roastMode = false;
+        updateFunnyLabel();
+        updateModeLabel();
+      });
+
+      $('sarcasticBtn').addEventListener('click', function(){
+        sarcasticMode = !sarcasticMode;
+        roastMode = false;
+        updateModeLabel();
+      });
+
+      $('roastBtn').addEventListener('click', function(){
+        roastMode = !roastMode;
+        sarcasticMode = false;
+        updateModeLabel();
+      });
+
+      updateFunnyLabel();
+      updateModeLabel();
+
+      // --- Tests ---
+      (function runTests(){
+        function assert(condition, msg){ if(!condition) throw new Error(msg); }
+        try{
+          $('name').value = 'Alex';
+
+          // Roast mode: crowd reaction should work
+          roastMode = true;
+          updateModeLabel();
+          generate();
+          const beforeRoast = $('output').textContent;
+          $('crowdBtn').click();
+          const afterRoast = $('output').textContent;
+          assert(afterRoast.length > beforeRoast.length, 'Crowd reaction should work in Roast mode');
+
+          // Normal mode: crowd reaction should NOT work
+          roastMode = false;
+          updateModeLabel();
+          generate();
+          const beforeNormal = $('output').textContent;
+          $('crowdBtn').click();
+          const afterNormal = $('output').textContent;
+          assert(afterNormal === beforeNormal, 'Crowd reaction should NOT work outside Roast mode');
+
+          console.log('✅ Tests passed');
+        } catch (e){
+          console.error('❌ Tests failed:', e);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
